@@ -21,9 +21,22 @@
   </parent>
 
   <artifactId>vertx-core</artifactId>
-  <version>5.0.12</version>
+  <version>5.0.12-gravitee.1</version>
 
   <name>Vert.x Core</name>
+
+  <!-- Only vertx-core is released with this version: the inherited import would look for vertx-dependencies 5.0.12-gravitee.1 -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>io.vertx</groupId>
+        <artifactId>vertx-dependencies</artifactId>
+        <version>5.0.12</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <properties>
     <apacheds-protocol-dns.version>2.0.0.AM27</apacheds-protocol-dns.version>
