@@ -1165,17 +1165,20 @@ public class Http1xClientConnection extends Http1xConnection implements HttpClie
   }
 
   protected void handleClosed() {
-    super.handleClosed();
-    closed = true;
-    if (metrics != null) {
-      HttpClientMetrics met = client.metrics();
-      met.endpointDisconnected(metrics);
-    }
+    // Evict first: ending the last response gives the connection back to the pool
     if (!evicted) {
       evicted = true;
       if (evictionHandler != null) {
         evictionHandler.handle(null);
       }
+    }
+    // A paused response can still be read after the close: its stream queue keeps what was received, on heap
+    handlePendingMessages();
+    super.handleClosed();
+    closed = true;
+    if (metrics != null) {
+      HttpClientMetrics met = client.metrics();
+      met.endpointDisconnected(metrics);
     }
     List<Stream> allocatedStreams;
     List<Stream> sentStreams;

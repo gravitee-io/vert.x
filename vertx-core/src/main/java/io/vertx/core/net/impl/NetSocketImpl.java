@@ -395,9 +395,8 @@ public class NetSocketImpl extends VertxConnection implements NetSocketInternal 
   }
 
   private void handleEnded() {
-    doResume();
-    read(InboundBuffer.END_SENTINEL);
-    endRead();
+    handlePendingMessages();
+    handleMessage(InboundBuffer.END_SENTINEL);
   }
 
   @Override

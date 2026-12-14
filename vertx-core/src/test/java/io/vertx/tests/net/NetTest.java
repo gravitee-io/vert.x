@@ -163,6 +163,46 @@ public class NetTest extends VertxTestBase {
     assertWaitUntil(() -> ended.get() > 0);
   }
 
+  /**
+   * A worker that makes room in the queue of its socket while the connection closes must still get all the data and the end.
+   */
+  @Test
+  public void testWorkerSocketFetchDuringClose() throws Exception {
+    server = vertx.createNetServer().connectHandler(so -> {});
+    server.listen(1234, "localhost").await();
+    NetClient client = vertx.createNetClient();
+    Context worker = ((VertxInternal) vertx).createContext(ThreadingModel.WORKER);
+    AtomicInteger received = new AtomicInteger();
+    Promise<Void> closed = Promise.promise();
+    Promise<Void> ended = Promise.promise();
+    worker.runOnContext(v1 -> client.connect(1234, "localhost").onComplete(onSuccess(so -> {
+      so.pause();
+      so.handler(buff -> received.addAndGet(buff.length()));
+      so.endHandler(v2 -> ended.complete());
+      so.closeHandler(v2 -> closed.complete());
+      ChannelHandlerContext chctx = ((NetSocketInternal) so).channelHandlerContext();
+      CountDownLatch fetched = new CountDownLatch(1);
+      chctx.executor().execute(() -> {
+        for (int i = 0; i < 64; i++) {
+          chctx.pipeline().fireChannelRead(Unpooled.wrappedBuffer(new byte[1]));
+        }
+        chctx.close();
+        worker.runOnContext(v2 -> {
+          so.fetch(12);
+          fetched.countDown();
+        });
+        try {
+          fetched.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+        }
+      });
+      closed.future().onComplete(v2 -> so.resume());
+    })));
+    ended.future().await(10, TimeUnit.SECONDS);
+    assertEquals(64, received.get());
+  }
+
   @Test
   public void testClientOptions() {
     NetClientOptions options = new NetClientOptions();
