@@ -263,10 +263,6 @@ public class VertxConnection extends ConnectionBase {
     }
   }
 
-  final void endRead() {
-    read = false;
-  }
-
   private void addPending(Object msg) {
     if (pending == null) {
       pending = new ArrayDeque<>();
@@ -297,6 +293,22 @@ public class VertxConnection extends ConnectionBase {
     reentrant = true;
     try {
       while (!paused && (msg = pending.poll()) != null) {
+        handleMessage(msg);
+      }
+    } finally {
+      reentrant = false;
+    }
+  }
+
+  /**
+   * Handle the messages that were received before the connection closed, whether the connection is paused or not.
+   */
+  protected final void handlePendingMessages() {
+    assert chctx.executor().inEventLoop();
+    Object msg;
+    reentrant = true;
+    try {
+      while (pending != null && (msg = pending.poll()) != null) {
         handleMessage(msg);
       }
     } finally {
