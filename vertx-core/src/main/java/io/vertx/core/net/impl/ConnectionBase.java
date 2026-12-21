@@ -447,7 +447,7 @@ public abstract class ConnectionBase {
   }
 
   private SocketAddress socketAdressOverride(AttributeKey<SocketAddress> key) {
-    return channel.hasAttr(key) ? channel.attr(key).getAndSet(null) : null;
+    return channel.hasAttr(key) ? channel.attr(key).get() : null;
   }
 
   public SocketAddress remoteAddress() {

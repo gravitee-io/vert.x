@@ -31,6 +31,7 @@ import io.vertx.test.fakemetrics.HttpClientMetric;
 import io.vertx.test.fakemetrics.HttpServerMetric;
 import io.vertx.test.fakemetrics.SocketMetric;
 import io.vertx.test.http.HttpTestBase;
+import io.vertx.test.proxy.HAProxy;
 import org.junit.Test;
 
 import java.util.Arrays;
@@ -372,5 +373,37 @@ public abstract class HttpMetricsTestBase extends HttpTestBase {
       }));
     }));
     await();
+  }
+
+  @Test
+  public void testHAProxyProtocolAddressesWithMetrics() throws Exception {
+    SocketAddress remote = SocketAddress.inetSocketAddress(56324, "192.168.0.1");
+    SocketAddress local = SocketAddress.inetSocketAddress(443, "192.168.0.11");
+    HAProxy proxy = new HAProxy(testAddress, HAProxy.createVersion1TCP4ProtocolHeader(remote, local));
+    proxy.start(vertx);
+
+    server.close();
+    server = vertx.createHttpServer(createBaseServerOptions().setUseProxyProtocol(true));
+    server.requestHandler(req -> {
+      assertEquals(remote.host(), req.remoteAddress().host());
+      assertEquals(remote.port(), req.remoteAddress().port());
+      assertEquals(local.host(), req.localAddress().host());
+      assertEquals(local.port(), req.localAddress().port());
+      req.response().end();
+    });
+    startServer(testAddress);
+
+    RequestOptions options = new RequestOptions().setHost(proxy.getHost()).setPort(proxy.getPort()).setURI(DEFAULT_TEST_URI);
+    try {
+      // The second request reuses the connection, so both must see the PROXY addresses.
+      client.request(options)
+        .compose(HttpClientRequest::send)
+        .compose(resp -> client.request(options))
+        .compose(HttpClientRequest::send)
+        .onComplete(onSuccess(resp -> testComplete()));
+      await();
+    } finally {
+      proxy.stop();
+    }
   }
 }
