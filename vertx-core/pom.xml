@@ -21,11 +21,11 @@
   </parent>
 
   <artifactId>vertx-core</artifactId>
-  <version>5.0.12-gravitee.2</version>
+  <version>5.0.12-gravitee.3</version>
 
   <name>Vert.x Core</name>
 
-  <!-- Only vertx-core is released with this version: the inherited import would look for vertx-dependencies 5.0.12-gravitee.2 -->
+  <!-- Only vertx-core is released with this version: the inherited import would look for vertx-dependencies 5.0.12-gravitee.3 -->
   <dependencyManagement>
     <dependencies>
       <dependency>
