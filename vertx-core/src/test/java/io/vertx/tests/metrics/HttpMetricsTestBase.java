@@ -37,7 +37,9 @@ import org.junit.Test;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Iterator;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -384,7 +386,9 @@ public abstract class HttpMetricsTestBase extends HttpTestBase {
 
     server.close();
     server = vertx.createHttpServer(createBaseServerOptions().setUseProxyProtocol(true));
+    Set<HttpConnection> connections = ConcurrentHashMap.newKeySet();
     server.requestHandler(req -> {
+      connections.add(req.connection());
       assertEquals(remote.host(), req.remoteAddress().host());
       assertEquals(remote.port(), req.remoteAddress().port());
       assertEquals(local.host(), req.localAddress().host());
@@ -393,14 +397,19 @@ public abstract class HttpMetricsTestBase extends HttpTestBase {
     });
     startServer(testAddress);
 
+    client.close();
+    client = vertx.createHttpClient(createBaseClientOptions(), new PoolOptions().setHttp1MaxSize(1));
     RequestOptions options = new RequestOptions().setHost(proxy.getHost()).setPort(proxy.getPort()).setURI(DEFAULT_TEST_URI);
     try {
-      // The second request reuses the connection, so both must see the PROXY addresses.
+      // The pool holds a single connection: the second request reuses it, so both must see the PROXY addresses.
       client.request(options)
         .compose(HttpClientRequest::send)
         .compose(resp -> client.request(options))
         .compose(HttpClientRequest::send)
-        .onComplete(onSuccess(resp -> testComplete()));
+        .onComplete(onSuccess(resp -> {
+          assertEquals(1, connections.size());
+          testComplete();
+        }));
       await();
     } finally {
       proxy.stop();
